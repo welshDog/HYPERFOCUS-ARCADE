@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { CABINETS, GAME_NAMES, type Cabinet } from './cabinets'
 import { useArcade, type MotionPref } from './useArcade'
 import { Particles, type ParticlesHandle } from './fx/Particles'
@@ -10,6 +10,13 @@ const RoomLazy = lazy(() => import('./room/Room'))
 const SWOOP_MS = 700
 /** The room gave up (slow phone or lost GPU) earlier in this visit: stay 2D until the next visit. */
 let sessionGaveUp = false
+/** If the room's download or WebGL start fails, drop it and keep the 2D lobby (never a blank page). */
+class RoomBoundary extends Component<{ onError(): void; children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch() { this.props.onError() }
+  render() { return this.state.failed ? null : this.props.children }
+}
 const lobbyStorage = (): Storage | null => { try { return window.localStorage } catch { return null } }
 
 const ROLL_MS = 900
@@ -138,11 +145,13 @@ export default function App() {
     <div className={`arcade${roomOn ? ' room-on' : ''}`}>
       {wantRoom && (
         <div className="room-layer">
+          <RoomBoundary onError={giveUp}>
           <Suspense fallback={null}>
             <RoomLazy focus={focus} onFocus={(i) => { if (!launchingRef.current) { setFocus(i); sfx.blip() } }}
               launching={launching !== null} onLaunch={() => launch(CABINETS[focus])}
               onReady={() => setRoomReady(true)} onGiveUp={giveUp} highContrast={state.settings.highContrast} />
           </Suspense>
+          </RoomBoundary>
         </div>
       )}
       <div className="floor" aria-hidden="true" />
@@ -211,7 +220,7 @@ export default function App() {
                 {blocked ? (
                   <p className="blocked" data-testid={`blocked-${c.id}`}>📱 This one needs a newer phone or browser</p>
                 ) : (
-                  <a className="play" href={c.href} onClick={(e) => { e.preventDefault(); launch(c) }}
+                  <a className="play" href={c.href} tabIndex={roomOn ? -1 : undefined} onClick={(e) => { e.preventDefault(); launch(c) }}
                     aria-label={`Play ${c.title}`} data-testid={`play-${c.id}`}>
                     <span className="coin-slot" aria-hidden="true" />PLAY
                   </a>

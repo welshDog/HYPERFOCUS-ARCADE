@@ -56,7 +56,7 @@ const DESK = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 
 /** The lobby on a desktop viewport, recording room-chunk loads and any request that leaves the site. */
-async function openRoom({ viewport = PHONE, query = '?room-stay', reduce = false, noWebGL = false, delayRoomMs = 0, wait = 'networkidle0' } = {}) {
+async function openRoom({ viewport = PHONE, query = '?room-stay', reduce = false, noWebGL = false, delayRoomMs = 0, failRoom = false, wait = 'networkidle0' } = {}) {
   const page = await browser.newPage();
   await page.setViewport(viewport);
   if (reduce) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
@@ -74,6 +74,10 @@ async function openRoom({ viewport = PHONE, query = '?room-stay', reduce = false
     if (/\/assets\/Room-[^/]*\.js$/.test(u)) roomLoads.push(u);
     if (r.isNavigationRequest() && r.frame() === page.mainFrame()) navs.push(new URL(u).pathname);
   });
+  if (failRoom) {
+    await page.setRequestInterception(true);
+    page.on('request', (r) => (/\/assets\/Room-[^/]*\.js$/.test(r.url()) ? r.abort('failed') : r.continue()));
+  }
   if (delayRoomMs) {
     await page.setRequestInterception(true);
     page.on('request', (r) => {
@@ -199,6 +203,45 @@ try {
     assert.equal(await page.$('.room-layer'), null);
     assert.deepEqual(roomLoads, [], 'room chunk not even downloaded');
     await page.evaluate(() => localStorage.removeItem('hfz_lobby.v1'));
+    await page.close();
+  });
+
+  await check('room chunk fails to download: the 2D lobby still works', async () => {
+    const { page } = await openRoom({ failRoom: true });
+    await sleep(2000);
+    assert.ok(await page.$('[data-testid=play-brain]'), 'lobby still rendered');
+    assert.equal(await rowHidden(page), false);
+    await Promise.all([page.waitForNavigation({ timeout: 15000 }), page.click('[data-testid=play-brain]')]);
+    assert.match(page.url(), /\/brain\/$/);
+    await page.close();
+  });
+
+  await check('room Off then Auto brings the room back in the same visit', async () => {
+    const { page } = await openRoom();
+    await roomReady(page);
+    await page.click('.cog');
+    await page.click('[data-testid=room-off]');
+    await page.waitForFunction(() => !document.querySelector('.room-layer'), { timeout: 5000 });
+    await sleep(500);
+    await page.click('[data-testid=room-auto]');
+    await roomReady(page);
+    await page.evaluate(() => localStorage.removeItem('hfz_lobby.v1'));
+    await page.close();
+  });
+
+  await check('room: hidden 2D links leave the tab order; swipes work over the text; pinch-zoom allowed', async () => {
+    const { page } = await openRoom();
+    await roomReady(page);
+    assert.equal(await page.$eval('[data-testid=play-brain]', (a) => a.tabIndex), -1, 'invisible link not tabbable');
+    assert.match(await page.$eval('.room-canvas', (e) => getComputedStyle(e).touchAction), /pinch-zoom/);
+    const b = await page.$eval('.room-tagline', (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await page.mouse.move(b.x, b.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x - 80, b.y + 1, { steps: 4 });
+    await page.mouse.move(b.x - 160, b.y + 2, { steps: 4 });
+    await page.mouse.up();
+    await sleep(300);
+    assert.equal(await title(page), 'SUPERPOWER', 'swipe starting on the tagline moves focus');
     await page.close();
   });
 

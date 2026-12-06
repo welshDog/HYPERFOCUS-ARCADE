@@ -33,6 +33,7 @@ function FirstFrame({ onReady }: { onReady(): void }) {
 const STAY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('room-stay')
 
 export default function Room(props: RoomProps) {
+
   const start = useRef<Tier>(startTier(matchMedia('(pointer: fine)').matches, innerWidth))
   const [tier, setTier] = useState<Tier>(start.current)
   const [hidden, setHidden] = useState(document.hidden)
@@ -40,6 +41,21 @@ export default function Room(props: RoomProps) {
   const latest = useRef(props)
   latest.current = props
   const tapped = useRef(false)
+  // R3F force-loses the context when the room unmounts; that must not count as the GPU giving up.
+  const alive = useRef(true)
+  // One stable listener, so the exact function added in onCreated is the one removed on unmount.
+  const onLost = useRef((e: Event) => {
+    e.preventDefault()
+    if (alive.current) latest.current.onGiveUp()
+  }).current
+  const canvasEl = useRef<HTMLCanvasElement | null>(null)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+      canvasEl.current?.removeEventListener('webglcontextlost', onLost)
+    }
+  }, [])
 
   useEffect(() => {
     const on = () => setHidden(document.hidden)
@@ -51,6 +67,7 @@ export default function Room(props: RoomProps) {
   const down = useRef<{ x: number; y: number; t: number } | null>(null)
   useEffect(() => {
     const up = (e: PointerEvent) => {
+      if (!e.isPrimary) return
       const d = down.current
       down.current = null
       if (!d) return
@@ -62,9 +79,13 @@ export default function Room(props: RoomProps) {
       const next = focusFromSwipe(dx, dx / ms, p.focus, CABINETS.length)
       if (next !== p.focus) p.onFocus(next)
     }
+    const cancel = () => { down.current = null }
     window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', () => { down.current = null })
-    return () => window.removeEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    return () => {
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+    }
   }, [])
 
   const onTap = (i: number) => {
@@ -83,17 +104,22 @@ export default function Room(props: RoomProps) {
 
   return (
     <div className="room-canvas" aria-hidden="true"
-      onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY, t: e.timeStamp } }}>
+      onPointerDown={(e) => {
+        // A second finger (pinch) cancels the gesture instead of becoming a swipe.
+        down.current = e.isPrimary ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null
+      }}>
       <Canvas
         dpr={[1, spec.dpr]}
         frameloop={hidden ? 'never' : 'always'}
         camera={{ fov: 50, near: 0.05, far: 40, position: [0, 1.3, 1] }}
         gl={{ antialias: tier !== 'low', powerPreference: 'high-performance' }}
         onCreated={({ gl }) => {
-          gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); latest.current.onGiveUp() })
+          canvasEl.current = gl.domElement
+          gl.domElement.addEventListener('webglcontextlost', onLost)
         }}
       >
-        <PerformanceMonitor onDecline={() => step('decline')} onIncline={() => step('incline')} flipflops={4} />
+        <PerformanceMonitor onDecline={() => step('decline')} onIncline={() => step('incline')} flipflops={4}
+          onFallback={() => { if (!STAY) latest.current.onGiveUp() }} />
         <Stage reflector={spec.reflector} dust={props.highContrast ? 0 : spec.dust} />
         {CABINETS.map((c, i) => (
           <Cabinet3D key={c.id} cab={c} index={i} focused={i === props.focus} launching={props.launching}
