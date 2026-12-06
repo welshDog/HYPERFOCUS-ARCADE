@@ -109,6 +109,14 @@ Lyndz picked **A** and **just-play mode** for Superpower (2026-12-06).
 2. **3D neon lobby:** the R3F cabinet room, swoop transitions, attract previews.
 3. **Trophies and sharing:** cross-game trophies ("played all three", "100 coins"…), trophy wall, share card, link preview image, daily featured game.
 
+**Progress (2026-12-06):**
+- Phase 1 is live and merged (PR #1, re-pin #2).
+- Phase 2 is live and merged (PR #3). Its spec is `2026-12-06-arcade-3d-room-design.md`, and Lyndz has tested it.
+- Phase 3 is paused before design. Still open:
+  - the purpose of trophies for visitors
+  - the trophy list
+  - the Brain Arcade Start→Finish coin loophole, to fix before coin-count trophies
+
 Each phase is its own plan and its own set of PRs.
 
 ## 7. Calls made by Claude (open to correction)

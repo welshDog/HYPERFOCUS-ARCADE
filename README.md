@@ -17,6 +17,15 @@ All the Hyperfocus games behind one neon front door, with one ⚡ Arcade Coins w
 - `?room-stay` keeps the room up on slow frames (for headless checks on a software GPU).
 - `window.HFZArcade` (the bridge) holds the shared wallet in `localStorage` key `hfz_arcade.v1`. Games call `HFZArcade?.earn(...)`. Without the bridge, every game runs exactly as it does on its own.
 
+## Status (2026-12-06)
+- ✅ **Phase 1**, the playable arcade: live and merged (#1, re-pin #2).
+- ✅ **Phase 2**, the 3D neon room: live and merged (#3). Lyndz has tested it and it works well.
+- ⏸️ **Phase 3**, trophies and sharing: not started, paused for now. Before building:
+  - Decide what a trophy should make a player do next (screenshot and share, try another game, or come back tomorrow).
+  - Fix the Brain Arcade loophole (Start→Finish pays 5 coins in two taps) before any "100 coins" trophy exists.
+  - Only Mind Vault reports trophies today (`vault:<id>`). Brain Arcade and SUPERPOWER report none.
+  - The lobby's 🏆 pill is a count only. There's no trophy wall yet.
+
 ## Commands
 ```
 npm test        # unit tests
