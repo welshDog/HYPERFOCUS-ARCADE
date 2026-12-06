@@ -18,7 +18,7 @@
   {
     "id": "superpower",
     "repo": "../SUPERPOWER-ARCADE",
-    "commit": "8ef284533e95aa4bf5af3d4c74333693c549343c",
+    "commit": "80eb5f9bd8a4e0cc323d4b410d58b801d4fc62d1",
     "kind": "static",
     "paths": ["index.html", "app.js", "style.css", "js", "data", "fonts", "vendor"],
     "corner": "bl",
