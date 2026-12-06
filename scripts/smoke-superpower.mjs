@@ -5,8 +5,9 @@ import puppeteer from 'puppeteer-core';
 import { serveDist } from './lib/serve.mjs';
 
 const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const server = await serveDist('dist', 4600);
-const ORIGIN = 'http://localhost:4600/';
+const live = process.env.SMOKE_BASE?.replace(/\/$/, '');
+const server = live ? null : await serveDist('dist', 4600);
+const ORIGIN = (live || 'http://localhost:4600') + '/';
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
 try {
   const page = await browser.newPage();
@@ -76,5 +77,5 @@ try {
   console.log(`superpower just-play OK: screens ${[...seen].join(',')} | +${runCoins} coins | 0 outside requests | new keys: ${newKeys.join(',') || 'none'}`);
 } finally {
   await browser.close();
-  server.close();
+  server?.close();
 }

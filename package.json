@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --experimental-strip-types --no-warnings --test \"tests/**/*.test.mjs\"",
     "build": "node scripts/build.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "deploy": "npm run build && node scripts/deploy.mjs"
   },
   "devDependencies": {
     "puppeteer-core": "^24.43.1"

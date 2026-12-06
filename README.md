@@ -2,6 +2,8 @@
 
 All the Hyperfocus games behind one neon front door, with one ⚡ Arcade Coins wallet shared across every game.
 
+**Live:** https://hyperfocus-arcade.vercel.app
+
 | Path | Game | Source repo |
 |---|---|---|
 | `/` | Neon lobby | this repo (`lobby/`) |
@@ -18,7 +20,9 @@ All the Hyperfocus games behind one neon front door, with one ⚡ Arcade Coins w
 npm test        # unit tests
 npm run build   # → dist/
 npm run smoke   # headless phone-size checks against dist/ (or SMOKE_BASE=<url>)
-vercel deploy dist --prod
+npm run deploy  # build + safety gate + vercel deploy (project ids from vercel-target.json; no link files land in dist/)
+node scripts/smoke-superpower.mjs   # proves just-play sends nothing (SMOKE_BASE works here too)
+node scripts/make-og.mjs            # re-render lobby/public/og.png after a build
 ```
 
 Design: `docs/superpowers/specs/2026-12-06-hyperfocus-arcade-design.md`
