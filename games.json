@@ -2,7 +2,7 @@
   {
     "id": "vault",
     "repo": "../-MIND-VAULT-ULTIMATE-GAME",
-    "commit": "f8aea5c0da56c985d08ca9c7b1b45cef91250c0a",
+    "commit": "b4f5abcc24afacc8f51b491c00c5f4981991254a",
     "kind": "vite",
     "paths": [
       "."
@@ -12,7 +12,7 @@
   {
     "id": "brain",
     "repo": "../-ULTIMATE-ADHD-BRAIN-ARCADE-",
-    "commit": "a8e2b13b46c7a2cc9477ab23323b1a414832a76c",
+    "commit": "a2836fdfa0df88d57e78a7f1e9180f330fbc32e2",
     "kind": "static",
     "paths": [
       "index.html",
@@ -21,12 +21,12 @@
       "agents",
       "systems"
     ],
-    "corner": "bl"
+    "corner": "tr"
   },
   {
     "id": "superpower",
     "repo": "../SUPERPOWER-ARCADE",
-    "commit": "80eb5f9bd8a4e0cc323d4b410d58b801d4fc62d1",
+    "commit": "d8b32babfab453155256e373852d780bbf12ecda",
     "kind": "static",
     "paths": [
       "index.html",
@@ -39,7 +39,8 @@
     ],
     "corner": "bl",
     "overrides": {
-      "js/config.js": "/* arcade build: just-play mode never talks to a backend */\nwindow.SPA_CONFIG = {};\n"
+      "js/config.js": "/* arcade build: just-play mode never talks to a backend */\nwindow.SPA_CONFIG = {};\nwindow.SPA_ARCADE_BUILD = true;\n",
+      "js/core/api.js": "/* arcade build: no network at all, even if just-play were somehow bypassed */\nwindow.SPA_API = {\n  submitRun: async () => ({ ok: false, status: 0 }),\n  redeemQuestCode: async () => null\n};\n"
     }
   }
 ]

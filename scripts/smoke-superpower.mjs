@@ -24,7 +24,8 @@ try {
     localStorage.setItem('spa_saved_run', localStorage.getItem('spa_run'));
   });
   await page.reload({ waitUntil: 'networkidle0' });
-  const keysBefore = await page.evaluate(() => Object.keys(localStorage).sort());
+  const before = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])));
+  const keysBefore = Object.keys(before);
 
   const forbidden = ['screen-resume', 'screen-fork', 'screen-lost-score', 'screen-reveal', 'screen-share', 'screen-thanks'];
   const seen = new Set();
@@ -63,6 +64,7 @@ try {
 
   const result = await page.evaluate(() => ({
     keys: Object.keys(localStorage).sort(),
+    values: Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])),
     coinsText: document.getElementById('arcade-done-coins').textContent,
     arcade: window.HFZArcade.getState(),
   }));
@@ -70,6 +72,8 @@ try {
   assert.deepEqual(forbidden.filter((id) => seen.has(id)), [], 'profile/fork/Lost Score/resume screens must never show');
   const newKeys = result.keys.filter((k) => !keysBefore.includes(k));
   assert.deepEqual(newKeys.filter((k) => k !== 'hfz_arcade.v1' && !/mute|sound/i.test(k)), [], 'no run data written: ' + newKeys);
+  // The seeded keys are exactly the ones SignalTracker/RunStateStore would write: they must be untouched.
+  for (const k of keysBefore) assert.equal(result.values[k], before[k], `stored key ${k} was rewritten during a just-play run`);
   assert.match(result.coinsText, /\+\d+ Arcade Coins/);
   const runCoins = Number(result.coinsText.match(/\+(\d+)/)[1]);
   assert.equal(result.arcade.coins, runCoins, 'Arcade wallet got the run coins');

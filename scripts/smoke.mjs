@@ -17,7 +17,7 @@ const check = async (name, fn) => {
   try { await fn(); results.push(`✅ ${name}`); } catch (e) { results.push(`❌ ${name}: ${e.message}`); }
 };
 
-async function open(path, { reduce = false, noWebGL = false } = {}) {
+async function open(path, { reduce = false, noWebGL = false, blockStorage = false } = {}) {
   const page = await browser.newPage();
   await page.setViewport({ width: 360, height: 640, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   if (reduce) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
@@ -27,6 +27,12 @@ async function open(path, { reduce = false, noWebGL = false } = {}) {
       HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
         return /webgl/i.test(kind) ? null : orig.call(this, kind, ...rest);
       };
+    });
+  }
+  if (blockStorage) {
+    // Safari/Chrome with storage blocked: touching localStorage throws (as in some in-app browsers).
+    await page.evaluateOnNewDocument(() => {
+      Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } });
     });
   }
   const errors = [], failed = [];
@@ -76,6 +82,58 @@ try {
     assert.ok(await page.$('[data-testid=blocked-vault]'), 'blocked message shown');
     assert.equal(await page.$('[data-testid=play-vault]'), null, 'no PLAY button for vault');
     assert.ok(await page.$('[data-testid=play-brain]'), 'other cabinets still playable');
+    await page.close();
+  });
+
+  await check('superpower still plays with storage blocked', async () => {
+    const { page, errors } = await open('/superpower/', { blockStorage: true });
+    await page.click('#btn-enter');
+    await page.waitForSelector('#screen-energy:not(.hidden)', { timeout: 4000 });
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  await check('lobby "calm motion: on" reaches superpower', async () => {
+    const { page } = await open('/');
+    await page.evaluate(() => window.HFZArcade.setSettings({ reducedMotion: 'on', sound: false }));
+    await page.goto(BASE + '/superpower/', { waitUntil: 'networkidle0' });
+    await page.click('#btn-enter');
+    await page.click('.btn-energy[data-energy="medium"]');
+    // Calm motion skips the chamber intro card: the chamber is on screen straight away.
+    const st = await page.evaluate(() => ({ game: !document.getElementById('screen-game').classList.contains('hidden'), muted: window.SPA.sound.muted }));
+    await page.evaluate(() => window.HFZArcade.setSettings({ reducedMotion: 'auto', sound: true }));
+    assert.equal(st.game, true, 'interstitial skipped when calm motion is on');
+    assert.equal(st.muted, true, 'lobby sound off mutes the game');
+    await page.close();
+  });
+
+  await check('brain: back button never covers a control or the title (hub + in game)', async () => {
+    const { page } = await open('/brain/');
+    const overlaps = () => page.evaluate(() => {
+      const r = document.getElementById('hfz-back').getBoundingClientRect();
+      const hit = [...document.querySelectorAll('button, a, input, h1, .pattern-item, .choice-item, .game-card, .game-machine, [data-answer]')]
+        .filter((el) => el.id !== 'hfz-back' && el.offsetParent !== null)
+        .filter((el) => { const b = el.getBoundingClientRect(); return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top; });
+      return hit.map((el) => el.className || el.tagName);
+    });
+    assert.deepEqual(await overlaps(), [], 'hub');
+    await page.click('.game-machine[data-category="focus_primers"]');
+    await new Promise((r) => setTimeout(r, 300));
+    await page.click('#games-list .game-card');
+    await new Promise((r) => setTimeout(r, 300));
+    await page.click('#start-game');
+    await new Promise((r) => setTimeout(r, 600));
+    assert.deepEqual(await overlaps(), [], 'in game');
+    await page.close();
+  });
+
+  await check('brain follows lobby sound off + calm motion on', async () => {
+    const { page } = await open('/');
+    await page.evaluate(() => window.HFZArcade.setSettings({ reducedMotion: 'on', sound: false }));
+    await page.goto(BASE + '/brain/', { waitUntil: 'networkidle0' });
+    const st = await page.evaluate(() => ({ sound: window.adhdArcade.playerState.settings.soundEnabled, calm: document.documentElement.classList.contains('hfz-calm') }));
+    await page.evaluate(() => window.HFZArcade.setSettings({ reducedMotion: 'auto', sound: true }));
+    assert.deepEqual(st, { sound: false, calm: true });
     await page.close();
   });
 
