@@ -1,0 +1,12 @@
+# HyperFocus Z0ne repo manifest - read by scripts/gen_repo_map.py
+# Edit this file, then re-run the generator. Never hand-edit the map.
+
+name: "HYPERFOCUS-ARCADE"
+emoji: "🕹️"
+tagline: "All the Hyperfocus games, one neon arcade"
+category: "games"
+stack: "Vite + React + static games"
+first_doc: "README.md"
+tier: "LIVE"
+url: "https://hyperfocus-arcade.vercel.app"
+notes: "lobby + build pipeline; games stay in their own repos (games.json pins commits)"
