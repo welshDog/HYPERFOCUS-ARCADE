@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureIcon, injectBridge } from './lib/inject.mjs';
 import { checkDist } from './lib/safety-gate.mjs';
+import { checkBudget } from './lib/budget.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD = join(ROOT, '.build');
@@ -22,7 +23,14 @@ const lobby = join(ROOT, 'lobby');
 if (existsSync(join(lobby, 'package.json'))) {
   log('lobby');
   if (!existsSync(join(lobby, 'node_modules'))) run('npm', ['ci'], lobby);
+  run(process.execPath, [join(lobby, 'node_modules/typescript/bin/tsc'), '--noEmit'], lobby);
   run(process.execPath, [join(lobby, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', DIST, '--emptyOutDir'], lobby);
+  const budget = checkBudget(DIST, 'index.html');
+  console.log(`budget: initial ${budget.initialKB.toFixed(1)} KB / room ${budget.roomKB.toFixed(1)} KB (gzip)`);
+  if (budget.violations.length) {
+    for (const v of budget.violations) console.error(`❌ budget: ${v}`);
+    process.exit(1);
+  }
 } else {
   log('lobby/ not present yet: skipping');
   mkdirSync(DIST, { recursive: true });
