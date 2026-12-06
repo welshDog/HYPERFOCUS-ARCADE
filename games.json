@@ -1,0 +1,27 @@
+[
+  {
+    "id": "vault",
+    "repo": "../-MIND-VAULT-ULTIMATE-GAME",
+    "commit": "77670d642aa11cef64c3600e657ab02917f8eeb8",
+    "kind": "vite",
+    "paths": ["."],
+    "corner": "bl"
+  },
+  {
+    "id": "brain",
+    "repo": "../-ULTIMATE-ADHD-BRAIN-ARCADE-",
+    "commit": "a713536e3bb2b64049d0ee10a909da7f680e4c46",
+    "kind": "static",
+    "paths": ["index.html", "app.js", "style.css", "agents", "systems"],
+    "corner": "tl"
+  },
+  {
+    "id": "superpower",
+    "repo": "../SUPERPOWER-ARCADE",
+    "commit": "8ef284533e95aa4bf5af3d4c74333693c549343c",
+    "kind": "static",
+    "paths": ["index.html", "app.js", "style.css", "js", "data", "fonts", "vendor"],
+    "corner": "bl",
+    "overrides": { "js/config.js": "/* arcade build: just-play mode never talks to a backend */\nwindow.SPA_CONFIG = {};\n" }
+  }
+]
