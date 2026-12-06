@@ -1,9 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { CABINETS, GAME_NAMES, type Cabinet } from './cabinets'
 import { useArcade, type MotionPref } from './useArcade'
 import { Particles, type ParticlesHandle } from './fx/Particles'
 import { sfx, setSoundEnabled, unlockAudio } from './fx/sound'
 import { hasWebGL, rollUpFrames } from './lib'
+import { readLobbyPref, shouldLoadRoom, writeLobbyPref, type RoomPref } from './room/logic'
+
+const RoomLazy = lazy(() => import('./room/Room'))
+const SWOOP_MS = 700
+/** The room gave up (slow phone or lost GPU) earlier in this visit: stay 2D until the next visit. */
+let sessionGaveUp = false
+/** If the room's download or WebGL start fails, drop it and keep the 2D lobby (never a blank page). */
+class RoomBoundary extends Component<{ onError(): void; children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch() { this.props.onError() }
+  render() { return this.state.failed ? null : this.props.children }
+}
+const lobbyStorage = (): Storage | null => { try { return window.localStorage } catch { return null } }
 
 const ROLL_MS = 900
 const LAUNCH_MS = 420
@@ -23,6 +37,15 @@ export default function App() {
   const webgl = useMemo(() => hasWebGL(document), [])
   const inApp = useMemo(() => IN_APP.test(navigator.userAgent), [])
   const trophyCount = Object.keys(state.trophies).length
+  const [roomPref, setRoomPref] = useState<RoomPref>(() => readLobbyPref(lobbyStorage()))
+  const [roomGone, setRoomGone] = useState(sessionGaveUp)
+  const [roomReady, setRoomReady] = useState(false)
+  const [focus, setFocus] = useState(1)
+  const saveData = useMemo(() => Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData), [])
+  const wantRoom = shouldLoadRoom({ webgl, reduced, saveData, pref: roomPref, gaveUp: roomGone })
+  const roomOn = wantRoom && roomReady
+  useEffect(() => { if (!wantRoom) setRoomReady(false) }, [wantRoom])
+  const giveUp = useCallback(() => { sessionGaveUp = true; setRoomGone(true) }, [])
 
   useEffect(() => setSoundEnabled(state.settings.sound), [state.settings.sound])
   useEffect(() => {
@@ -73,17 +96,33 @@ export default function App() {
   // Coins earned in another tab show up live (but never interrupt a roll-up).
   useEffect(() => { if (!rolling.current) setShownCoins(state.coins) }, [state.coins])
 
+  const launchingRef = useRef(false)
   const launch = (c: Cabinet) => {
-    if (launching) return
+    if (launchingRef.current) return
+    launchingRef.current = true
     unlockAudio()
     sfx.powerOn()
     setLaunching(c.id)
-    window.setTimeout(() => { window.location.href = c.href }, reduced ? 0 : LAUNCH_MS)
+    window.setTimeout(() => { window.location.href = c.href }, reduced ? 0 : roomOn ? SWOOP_MS : LAUNCH_MS)
   }
+
+  // In the room, the arrow keys glide between cabinets.
+  useEffect(() => {
+    if (!roomOn || settingsOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (launchingRef.current) return
+      if (e.key === 'ArrowRight') setFocus((f) => Math.min(CABINETS.length - 1, f + 1))
+      else if (e.key === 'ArrowLeft') setFocus((f) => Math.max(0, f - 1))
+      else return
+      sfx.blip()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [roomOn, settingsOpen])
 
   // A cabinet left "launching" (back button restores the page from bfcache) must reset.
   useEffect(() => {
-    const reset = (e: PageTransitionEvent) => { if (e.persisted) setLaunching(null) }
+    const reset = (e: PageTransitionEvent) => { if (e.persisted) { launchingRef.current = false; setLaunching(null) } }
     window.addEventListener('pageshow', reset)
     return () => window.removeEventListener('pageshow', reset)
   }, [])
@@ -103,7 +142,18 @@ export default function App() {
   }
 
   return (
-    <div className="arcade">
+    <div className={`arcade${roomOn ? ' room-on' : ''}`}>
+      {wantRoom && (
+        <div className="room-layer">
+          <RoomBoundary onError={giveUp}>
+          <Suspense fallback={null}>
+            <RoomLazy focus={focus} onFocus={(i) => { if (!launchingRef.current) { setFocus(i); sfx.blip() } }}
+              launching={launching !== null} onLaunch={() => launch(CABINETS[focus])}
+              onReady={() => setRoomReady(true)} onGiveUp={giveUp} highContrast={state.settings.highContrast} />
+          </Suspense>
+          </RoomBoundary>
+        </div>
+      )}
       <div className="floor" aria-hidden="true" />
       <div className="sun" aria-hidden="true" />
       {!reduced && <Particles ref={particles} />}
@@ -136,6 +186,19 @@ export default function App() {
         </div>
       )}
 
+      {roomOn && (
+        <section className="room-ui" style={{ '--h': CABINETS[focus].hue } as CSSProperties} aria-label="Cabinet you're facing">
+          <h2 className="room-title" data-testid="room-title">{CABINETS[focus].title}</h2>
+          <p className="room-tagline">{CABINETS[focus].tagline}</p>
+          <a className="play room-play" href={CABINETS[focus].href} data-testid="room-play"
+            aria-label={`Play ${CABINETS[focus].title}`}
+            onClick={(e) => { e.preventDefault(); launch(CABINETS[focus]) }}>
+            <span className="coin-slot" aria-hidden="true" />PLAY {CABINETS[focus].title}
+          </a>
+          <p className="room-hint" aria-hidden="true">swipe to look around</p>
+        </section>
+      )}
+
       <main className="row" ref={track} onScroll={onScroll}>
         {CABINETS.map((c, i) => {
           const blocked = c.needsWebGL && !webgl
@@ -157,7 +220,7 @@ export default function App() {
                 {blocked ? (
                   <p className="blocked" data-testid={`blocked-${c.id}`}>📱 This one needs a newer phone or browser</p>
                 ) : (
-                  <a className="play" href={c.href} onClick={(e) => { e.preventDefault(); launch(c) }}
+                  <a className="play" href={c.href} tabIndex={roomOn ? -1 : undefined} onClick={(e) => { e.preventDefault(); launch(c) }}
                     aria-label={`Play ${c.title}`} data-testid={`play-${c.id}`}>
                     <span className="coin-slot" aria-hidden="true" />PLAY
                   </a>
@@ -171,8 +234,9 @@ export default function App() {
 
       <nav className="dots" aria-label="Choose a cabinet">
         {CABINETS.map((c, i) => (
-          <button key={c.id} className={i === active ? 'on' : ''} style={{ '--h': c.hue } as CSSProperties}
-            aria-label={c.title} aria-current={i === active} onClick={() => scrollTo(i)} />
+          <button key={c.id} className={i === (roomOn ? focus : active) ? 'on' : ''} style={{ '--h': c.hue } as CSSProperties}
+            aria-label={c.title} aria-current={i === (roomOn ? focus : active)}
+            onClick={() => { if (roomOn) { if (!launchingRef.current) { setFocus(i); sfx.blip() } } else scrollTo(i) }} />
         ))}
       </nav>
 
@@ -186,6 +250,8 @@ export default function App() {
           motion={state.settings.reducedMotion}
           sound={state.settings.sound}
           highContrast={state.settings.highContrast}
+          room={roomPref}
+          onRoom={(v) => { sfx.toggle(); writeLobbyPref(lobbyStorage(), v); setRoomPref(v) }}
           onChange={(p) => { sfx.toggle(); setSettings(p) }}
           onClose={() => setSettingsOpen(false)}
         />
@@ -221,6 +287,7 @@ function Attract({ id }: { id: Cabinet['id'] }) {
 
 function SettingsSheet(props: {
   motion: MotionPref; sound: boolean; highContrast: boolean
+  room: RoomPref; onRoom(v: RoomPref): void
   onChange(p: { reducedMotion?: MotionPref; sound?: boolean; highContrast?: boolean }): void
   onClose(): void
 }) {
@@ -252,6 +319,15 @@ function SettingsSheet(props: {
           <span>Sound</span>
           <input type="checkbox" role="switch" checked={props.sound} onChange={(e) => props.onChange({ sound: e.target.checked })} />
         </label>
+        <div className="setting">
+          <span>3D room</span>
+          <div className="seg" role="radiogroup" aria-label="3D room">
+            {(['auto', 'off'] as RoomPref[]).map((m) => (
+              <button key={m} role="radio" aria-checked={props.room === m} className={props.room === m ? 'on' : ''}
+                data-testid={`room-${m}`} onClick={() => props.onRoom(m)}>{m === 'auto' ? 'Auto' : 'Off'}</button>
+            ))}
+          </div>
+        </div>
         <label className="setting">
           <span>High contrast</span>
           <input type="checkbox" role="switch" checked={props.highContrast} onChange={(e) => props.onChange({ highContrast: e.target.checked })} />
