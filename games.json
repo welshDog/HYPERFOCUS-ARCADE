@@ -2,7 +2,7 @@
   {
     "id": "vault",
     "repo": "../-MIND-VAULT-ULTIMATE-GAME",
-    "commit": "b4f5abcc24afacc8f51b491c00c5f4981991254a",
+    "commit": "92ebc2f01fbe6c844d3a1fb414ee3820fcb35d12",
     "kind": "vite",
     "paths": [
       "."
@@ -12,7 +12,7 @@
   {
     "id": "brain",
     "repo": "../-ULTIMATE-ADHD-BRAIN-ARCADE-",
-    "commit": "a2836fdfa0df88d57e78a7f1e9180f330fbc32e2",
+    "commit": "060417c02718911853f633f43c7695863cc2daaa",
     "kind": "static",
     "paths": [
       "index.html",
@@ -26,7 +26,7 @@
   {
     "id": "superpower",
     "repo": "../SUPERPOWER-ARCADE",
-    "commit": "d8b32babfab453155256e373852d780bbf12ecda",
+    "commit": "2c55da2cbd64ee3c3c700d24d96cfed1af4c04d5",
     "kind": "static",
     "paths": [
       "index.html",
