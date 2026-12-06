@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { injectBridge } from './lib/inject.mjs';
+import { ensureIcon, injectBridge } from './lib/inject.mjs';
 import { checkDist } from './lib/safety-gate.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -58,7 +58,7 @@ for (const g of games) {
 
   for (const [rel, body] of Object.entries(g.overrides || {})) writeFileSync(join(out, rel), body);
   const index = join(out, 'index.html');
-  writeFileSync(index, injectBridge(readFileSync(index, 'utf8'), g.corner));
+  writeFileSync(index, ensureIcon(injectBridge(readFileSync(index, 'utf8'), g.corner)));
 }
 
 // 3. Shared files.

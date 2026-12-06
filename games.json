@@ -4,7 +4,9 @@
     "repo": "../-MIND-VAULT-ULTIMATE-GAME",
     "commit": "f8aea5c0da56c985d08ca9c7b1b45cef91250c0a",
     "kind": "vite",
-    "paths": ["."],
+    "paths": [
+      "."
+    ],
     "corner": "bl"
   },
   {
@@ -12,16 +14,32 @@
     "repo": "../-ULTIMATE-ADHD-BRAIN-ARCADE-",
     "commit": "a8e2b13b46c7a2cc9477ab23323b1a414832a76c",
     "kind": "static",
-    "paths": ["index.html", "app.js", "style.css", "agents", "systems"],
-    "corner": "tl"
+    "paths": [
+      "index.html",
+      "app.js",
+      "style.css",
+      "agents",
+      "systems"
+    ],
+    "corner": "bl"
   },
   {
     "id": "superpower",
     "repo": "../SUPERPOWER-ARCADE",
     "commit": "80eb5f9bd8a4e0cc323d4b410d58b801d4fc62d1",
     "kind": "static",
-    "paths": ["index.html", "app.js", "style.css", "js", "data", "fonts", "vendor"],
+    "paths": [
+      "index.html",
+      "app.js",
+      "style.css",
+      "js",
+      "data",
+      "fonts",
+      "vendor"
+    ],
     "corner": "bl",
-    "overrides": { "js/config.js": "/* arcade build: just-play mode never talks to a backend */\nwindow.SPA_CONFIG = {};\n" }
+    "overrides": {
+      "js/config.js": "/* arcade build: just-play mode never talks to a backend */\nwindow.SPA_CONFIG = {};\n"
+    }
   }
 ]

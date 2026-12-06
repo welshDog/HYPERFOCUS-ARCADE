@@ -31,3 +31,16 @@ test('head with attributes still works', () => {
 test('page without <head> throws', () => {
   assert.throws(() => injectBridge('<html><body></body></html>'), /no <head>/);
 });
+
+import { ensureIcon } from '../scripts/lib/inject.mjs';
+
+test('ensureIcon adds the arcade icon when a game has none', () => {
+  const out = ensureIcon(page);
+  assert.match(out, /<link rel="icon" href="\/favicon.svg" type="image\/svg\+xml">/);
+  assert.equal(ensureIcon(out), out, 'idempotent');
+});
+
+test('ensureIcon keeps a game\'s own icon', () => {
+  const own = page.replace('</head>', '<link rel="icon" href="favicon.svg"></head>');
+  assert.equal(ensureIcon(own), own);
+});

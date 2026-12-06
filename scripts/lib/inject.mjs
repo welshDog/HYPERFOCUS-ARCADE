@@ -17,3 +17,9 @@ export function injectBridge(html, corner) {
   }
   return out;
 }
+
+/** Give a game without its own icon the arcade icon (stops a /favicon.ico 404 at the site root). */
+export function ensureIcon(html) {
+  if (/<link[^>]+rel=["'](shortcut )?icon["']/i.test(html)) return html;
+  return html.replace(/<\/head>/i, '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n</head>');
+}
