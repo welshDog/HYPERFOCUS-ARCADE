@@ -23,6 +23,20 @@ const ROLL_MS = 900
 const LAUNCH_MS = 420
 const IN_APP = /TikTok|BytedanceWebview|musical_ly|Instagram|FBAN|FBAV/i
 
+/** Reads ?gift=… once and removes it from the address bar so a refresh or a shared link looks clean. */
+function takeGiftParam(): string | null {
+  try {
+    const url = new URL(window.location.href)
+    const gift = url.searchParams.get('gift')
+    if (gift === null) return null
+    url.searchParams.delete('gift')
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+    return gift
+  } catch {
+    return null
+  }
+}
+
 export default function App() {
   const { state, reduced, setSettings, takePending } = useArcade()
   const [shownCoins, setShownCoins] = useState(state.coins)
@@ -71,6 +85,12 @@ export default function App() {
   useEffect(() => {
     if (rolled.current) return
     rolled.current = true
+    const gift = takeGiftParam()
+    const giftCoins = gift && window.HFZArcade?.isGift?.(gift) ? window.HFZArcade.claimGift?.(gift) ?? 0 : null
+    if (giftCoins === 0) {
+      setToast('🐾 Bonus already claimed')
+      window.setTimeout(() => setToast(null), 3600)
+    }
     const after = window.HFZArcade?.getState()
     const lastGame = after?.lastGame
     const pending = takePending()
@@ -79,7 +99,7 @@ export default function App() {
     const frames = rollUpFrames(target - pending, target, reduced)
     rolling.current = true
     setShownCoins(target - pending)
-    setToast(`+${pending} ⚡ from ${lastGame ? GAME_NAMES[lastGame] : 'the arcade'}`)
+    setToast(giftCoins ? `🐾 WelshDog bonus +${pending} ⚡` : `+${pending} ⚡ from ${lastGame ? GAME_NAMES[lastGame] : 'the arcade'}`)
     const step = ROLL_MS / frames.length
     frames.forEach((v, i) => {
       window.setTimeout(() => {

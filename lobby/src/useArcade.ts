@@ -7,6 +7,7 @@ export interface ArcadeState {
   coins: number
   pendingCoins: number
   trophies: Record<string, number>
+  gifts?: Record<string, number>
   settings: Settings
   lastGame: GameId | null
 }
@@ -15,6 +16,8 @@ interface Bridge {
   setSettings(p: Partial<Settings>): Settings
   takePending(): number
   prefersReducedMotion(): boolean
+  claimGift?(code: string): number
+  isGift?(code: string): boolean
 }
 
 declare global { interface Window { HFZArcade?: Bridge } }
