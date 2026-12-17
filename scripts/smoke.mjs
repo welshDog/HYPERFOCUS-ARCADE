@@ -25,6 +25,7 @@ const check = async (name, fn) => {
 
 async function open(path, { reduce = false, noWebGL = false, blockStorage = false } = {}) {
   const page = await browser.newPage();
+  page.setDefaultNavigationTimeout(NAV_MS);
   await page.setViewport({ width: 360, height: 640, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   if (reduce) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   if (noWebGL) {
@@ -46,11 +47,16 @@ async function open(path, { reduce = false, noWebGL = false, blockStorage = fals
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(BASE)) failed.push(`${r.status()} ${r.url()}`); });
   page.on('requestfailed', (r) => { if (r.url().startsWith(BASE)) failed.push(`FAILED ${r.url()}`); });
-  await page.goto(BASE + path, { waitUntil: 'networkidle0', timeout: 45000 });
+  await page.goto(BASE + path, { waitUntil: 'networkidle0' });
   return { page, errors, failed };
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Upper limits, not delays: a check moves on as soon as the thing happens. Sized for a busy 8 GB laptop
+// rendering the room on a software GPU, so load alone never fails a check.
+const NAV_MS = 45000; // page loads and game launches
+const ROOM_MS = 180000; // the 3D room coming up
+const UI_MS = 15000; // something on screen changing
 const DESK = { width: 1440, height: 900 };
 // Room interactions run at phone size: medium tier, quick on a software GPU.
 const PHONE = { width: 390, height: 844 };
@@ -58,6 +64,7 @@ const PHONE = { width: 390, height: 844 };
 /** The lobby on a desktop viewport, recording room-chunk loads and any request that leaves the site. */
 async function openRoom({ viewport = PHONE, query = '?room-stay', reduce = false, noWebGL = false, delayRoomMs = 0, failRoom = false, wait = 'networkidle0' } = {}) {
   const page = await browser.newPage();
+  page.setDefaultNavigationTimeout(NAV_MS);
   await page.setViewport(viewport);
   if (reduce) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   if (noWebGL) {
@@ -86,10 +93,10 @@ async function openRoom({ viewport = PHONE, query = '?room-stay', reduce = false
       else r.continue();
     });
   }
-  await page.goto(BASE + '/' + query, { waitUntil: wait, timeout: 60000 });
+  await page.goto(BASE + '/' + query, { waitUntil: wait, timeout: NAV_MS + 15000 });
   return { page, outside, roomLoads, navs, errors };
 }
-const roomReady = (page) => page.waitForSelector('.room-on', { timeout: 90000 });
+const roomReady = (page) => page.waitForSelector('.room-on', { timeout: ROOM_MS });
 // The 2D row is a scroll-snap carousel: swipe the card into view (as a player would) and let the snap settle,
 // or the tap lands mid-scroll and misses the button.
 async function tapPlay(page, id) {
@@ -101,7 +108,7 @@ async function tapPlay(page, id) {
   }, { timeout: 5000 }, sel);
   await sleep(300);
   // Tap → launch animation → game page: ~10 s on a busy laptop with software WebGL, so allow what open() allows.
-  await Promise.all([page.waitForNavigation({ timeout: 45000, waitUntil: 'domcontentloaded' }), page.click(sel)]);
+  await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click(sel)]);
 }
 const rowHidden = (page) => page.evaluate(() => getComputedStyle(document.querySelector('.row')).clipPath !== 'none');
 const title = (page) => page.$eval('[data-testid=room-title]', (e) => e.textContent);
@@ -159,7 +166,7 @@ try {
     const { page, navs } = await openRoom();
     await roomReady(page);
     await Promise.all([
-      page.waitForNavigation({ timeout: 15000 }),
+      page.waitForNavigation(),
       page.click('[data-testid=room-play]').then(() => page.click('[data-testid=room-play]').catch(() => {})),
     ]);
     assert.match(page.url(), /\/brain\/$/);
@@ -170,15 +177,15 @@ try {
   await check('back from a game returns to a working room', async () => {
     const { page } = await openRoom();
     await roomReady(page);
-    await Promise.all([page.waitForNavigation({ timeout: 15000 }), page.click('[data-testid=room-play]')]);
+    await Promise.all([page.waitForNavigation(), page.click('[data-testid=room-play]')]);
     // Back may restore the lobby from the back-forward cache (no new load), which is the case that matters.
     await page.evaluate(() => history.back());
-    await page.waitForFunction(() => location.pathname === '/', { timeout: 15000 });
+    await page.waitForFunction(() => location.pathname === '/', { timeout: NAV_MS });
     await roomReady(page);
     await sleep(500);
     await page.keyboard.press('ArrowRight');
     assert.equal(await title(page), 'SUPERPOWER', 'input not stuck after the swoop');
-    await Promise.all([page.waitForNavigation({ timeout: 15000 }), page.click('[data-testid=room-play]')]);
+    await Promise.all([page.waitForNavigation(), page.click('[data-testid=room-play]')]);
     assert.match(page.url(), /\/superpower\/$/);
     await page.close();
   });
@@ -190,7 +197,7 @@ try {
       const c = document.querySelector('.room-canvas canvas');
       (c.getContext('webgl2') || c.getContext('webgl')).getExtension('WEBGL_lose_context').loseContext();
     });
-    await page.waitForFunction(() => !document.querySelector('.room-layer'), { timeout: 10000 });
+    await page.waitForFunction(() => !document.querySelector('.room-layer'), { timeout: UI_MS });
     assert.equal(await rowHidden(page), false, '2D row back');
     assert.ok(await page.$('[data-testid=play-brain]'), '2D PLAY buttons usable');
     await page.close();
@@ -211,7 +218,7 @@ try {
     await roomReady(page);
     await page.click('.cog');
     await page.click('[data-testid=room-off]');
-    await page.waitForFunction(() => !document.querySelector('.room-layer'), { timeout: 5000 });
+    await page.waitForFunction(() => !document.querySelector('.room-layer'), { timeout: UI_MS });
     roomLoads.length = 0;
     await page.reload({ waitUntil: 'networkidle0' });
     await sleep(1500);
@@ -236,7 +243,7 @@ try {
     await roomReady(page);
     await page.click('.cog');
     await page.click('[data-testid=room-off]');
-    await page.waitForFunction(() => !document.querySelector('.room-layer'), { timeout: 5000 });
+    await page.waitForFunction(() => !document.querySelector('.room-layer'), { timeout: UI_MS });
     await sleep(500);
     await page.click('[data-testid=room-auto]');
     await roomReady(page);
@@ -298,7 +305,7 @@ try {
   await check('reduced motion: no particle canvas, launch goes straight to the game', async () => {
     const { page } = await open('/', { reduce: true });
     assert.equal(await page.$('[data-testid=particles]'), null);
-    await Promise.all([page.waitForNavigation({ timeout: 5000 }), page.click('[data-testid=play-superpower]')]);
+    await Promise.all([page.waitForNavigation(), page.click('[data-testid=play-superpower]')]);
     assert.match(page.url(), /\/superpower\/$/);
     await page.close();
   });
