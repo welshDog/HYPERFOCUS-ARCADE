@@ -7,10 +7,12 @@
   var GAMES = { vault: 1, brain: 1, superpower: 1 };
   var MOTION = { auto: 1, on: 1, off: 1 };
   var MAX_PER_CALL = 1000;
+  // One-time bonuses unlocked by links like /?gift=welshdog (once per device).
+  var GIFTS = { welshdog: 100 };
 
   function defaults() {
     return {
-      v: 1, playerName: '', coins: 0, pendingCoins: 0, trophies: {},
+      v: 1, playerName: '', coins: 0, pendingCoins: 0, trophies: {}, gifts: {},
       settings: { reducedMotion: 'auto', sound: true, highContrast: false },
       lastGame: null
     };
@@ -25,6 +27,9 @@
     d.pendingCoins = num(raw.pendingCoins);
     if (raw.trophies && typeof raw.trophies === 'object') {
       for (var k in raw.trophies) if (typeof raw.trophies[k] === 'number') d.trophies[k] = raw.trophies[k];
+    }
+    if (raw.gifts && typeof raw.gifts === 'object') {
+      for (var g in raw.gifts) if (GIFTS[g] && typeof raw.gifts[g] === 'number') d.gifts[g] = raw.gifts[g];
     }
     d.settings = mergeSettings(d.settings, raw.settings);
     d.lastGame = GAMES[raw.lastGame] ? raw.lastGame : null;
@@ -77,6 +82,17 @@
           return s.coins;
         });
       },
+      // Returns the coins granted: 0 for an unknown or already-claimed gift.
+      claimGift: function (code) {
+        if (typeof code !== 'string' || !Object.prototype.hasOwnProperty.call(GIFTS, code)) return 0;
+        return update(function (s) {
+          if (s.gifts[code]) return 0;
+          s.gifts[code] = Date.now();
+          s.coins += GIFTS[code]; s.pendingCoins += GIFTS[code];
+          return GIFTS[code];
+        });
+      },
+      isGift: function (code) { return typeof code === 'string' && Object.prototype.hasOwnProperty.call(GIFTS, code); },
       unlockTrophy: function (id) {
         if (typeof id !== 'string' || !id) return false;
         return update(function (s) {

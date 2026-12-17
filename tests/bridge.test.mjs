@@ -89,3 +89,27 @@ test('prefersReducedMotion follows setting then OS', () => {
 test('isArcade is true', () => {
   assert.equal(make().isArcade, true);
 });
+
+test('claimGift pays a known gift once, into coins and pending', () => {
+  const store = memStore();
+  const b = make(store);
+  assert.equal(b.claimGift('welshdog'), 100);
+  assert.equal(b.getState().coins, 100);
+  assert.equal(b.getState().pendingCoins, 100);
+  assert.equal(b.claimGift('welshdog'), 0);
+  assert.equal(make(store).claimGift('welshdog'), 0, 'claim survives a reload');
+  assert.equal(b.getState().coins, 100);
+});
+
+test('claimGift ignores unknown or junk codes', () => {
+  const b = make();
+  for (const c of ['nope', '', 'toString', '__proto__', null, 5]) assert.equal(b.claimGift(c), 0);
+  assert.equal(b.getState().coins, 0);
+  assert.equal(b.isGift('welshdog'), true);
+  assert.equal(b.isGift('toString'), false);
+});
+
+test('clean() drops unknown gift keys', () => {
+  const b = make(memStore({ 'hfz_arcade.v1': JSON.stringify({ coins: 3, gifts: { welshdog: 1, fake: 2 } }) }));
+  assert.deepEqual(b.getState().gifts, { welshdog: 1 });
+});
