@@ -81,7 +81,8 @@ async function openRoom({ viewport = PHONE, query = '?room-stay', reduce = false
   if (delayRoomMs) {
     await page.setRequestInterception(true);
     page.on('request', (r) => {
-      if (/\/assets\/Room-[^/]*\.js$/.test(r.url())) setTimeout(() => r.continue(), delayRoomMs);
+      // The page may be gone (navigated or closed) by the time a long delay ends.
+      if (/\/assets\/Room-[^/]*\.js$/.test(r.url())) setTimeout(() => r.continue().catch(() => {}), delayRoomMs);
       else r.continue();
     });
   }
@@ -89,6 +90,19 @@ async function openRoom({ viewport = PHONE, query = '?room-stay', reduce = false
   return { page, outside, roomLoads, navs, errors };
 }
 const roomReady = (page) => page.waitForSelector('.room-on', { timeout: 90000 });
+// The 2D row is a scroll-snap carousel: swipe the card into view (as a player would) and let the snap settle,
+// or the tap lands mid-scroll and misses the button.
+async function tapPlay(page, id) {
+  const sel = `[data-testid=play-${id}]`;
+  await page.$eval(sel, (a) => a.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
+  await page.waitForFunction((s) => {
+    const r = document.querySelector(s).getBoundingClientRect();
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(s);
+  }, { timeout: 5000 }, sel);
+  await sleep(300);
+  // Tap → launch animation → game page: ~10 s on a busy laptop with software WebGL, so allow what open() allows.
+  await Promise.all([page.waitForNavigation({ timeout: 45000, waitUntil: 'domcontentloaded' }), page.click(sel)]);
+}
 const rowHidden = (page) => page.evaluate(() => getComputedStyle(document.querySelector('.row')).clipPath !== 'none');
 const title = (page) => page.$eval('[data-testid=room-title]', (e) => e.textContent);
 async function drag(page, dx) {
@@ -183,10 +197,11 @@ try {
   });
 
   await check('slow room download: the 2D lobby plays meanwhile', async () => {
-    const { page } = await openRoom({ delayRoomMs: 8000, wait: 'domcontentloaded' });
+    const { page } = await openRoom({ delayRoomMs: 120000, wait: 'domcontentloaded' });
     await page.waitForSelector('[data-testid=play-brain]', { timeout: 10000 });
     assert.equal(await page.$('.room-on'), null, 'room not up yet');
-    await Promise.all([page.waitForNavigation({ timeout: 15000 }), page.click('[data-testid=play-brain]')]);
+    // The room is held back for 2 minutes, longer than this check runs, so the tap is always on the 2D lobby.
+    await tapPlay(page, 'brain');
     assert.match(page.url(), /\/brain\/$/);
     await page.close();
   });
@@ -211,7 +226,7 @@ try {
     await sleep(2000);
     assert.ok(await page.$('[data-testid=play-brain]'), 'lobby still rendered');
     assert.equal(await rowHidden(page), false);
-    await Promise.all([page.waitForNavigation({ timeout: 15000 }), page.click('[data-testid=play-brain]')]);
+    await tapPlay(page, 'brain');
     assert.match(page.url(), /\/brain\/$/);
     await page.close();
   });
