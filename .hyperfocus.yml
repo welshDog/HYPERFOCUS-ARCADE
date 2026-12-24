@@ -13,8 +13,8 @@ notes: "lobby + build pipeline; games stay in their own repos (games.json pins c
 
 # --- HYPER BOARD (scripts/hfz_board.py): where it's at + proofs the board really checks ---
 next: "Phase 3 (trophies): ask Lyndz what a trophy should make a player do next"
-blocked: ""
-updated: 2026-12-06
+blocked: "Lyndz's answer to that question"
+updated: 2026-12-24
 proofs:
   - url_up: https://hyperfocus-arcade.vercel.app
-  - pr_merged: { repo: welshDog/HYPERFOCUS-ARCADE, number: 4 }
+  - pr_merged: { repo: welshDog/HYPERFOCUS-ARCADE, number: 9 }
